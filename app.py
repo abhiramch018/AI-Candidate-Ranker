@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
 
-import plotly.graph_objects as go
 import streamlit as st
 
 from src.dataset_loader import load_candidates
@@ -18,11 +16,9 @@ from src.ui.components import (
     render_file_chips,
     render_footer,
     render_hero,
-    render_insights_panel,
     render_kpi_cards,
     render_navbar,
     render_processing_steps,
-    render_ranking_table,
     render_upload_card_header,
 )
 
@@ -178,96 +174,6 @@ def get_embedding_model():
 
 
 # ---------------------------------------------------------------------------
-# Candidate detail drawer (Streamlit dialog)
-# ---------------------------------------------------------------------------
-@st.dialog("Candidate Details", width="large")
-def show_candidate_drawer(result: dict[str, Any], resume: dict[str, Any]) -> None:
-    """Right-side detail panel explaining the candidate score."""
-    from src.ui.components import badge_class, initials, score_ring_svg
-
-    badge = badge_class(result.get("recommendation", ""))
-    matched = result.get("matched_skills", [])
-    missing = result.get("missing_skills", [])
-
-    inject_html(
-        f"""
-        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem">
-            <div class="avatar" style="width:52px;height:52px;font-size:1.1rem">
-                {initials(result.get("candidate_name",""))}
-            </div>
-            <div>
-                <div style="font-size:1.25rem;font-weight:700;color:var(--text)">
-                    {result.get("candidate_name","")}
-                </div>
-                <div style="color:var(--muted);font-size:0.85rem">{result.get("role","")}</div>
-                <span class="badge {badge}">{result.get("recommendation","")}</span>
-            </div>
-        </div>
-        """,
-    )
-
-    c1, c2 = st.columns(2)
-    with c1:
-        st.metric("Overall Score", f"{result.get('final_score', 0):.1f} / 100")
-    with c2:
-        st.metric("Confidence Score", f"{result.get('confidence_score', 0):.1f}%")
-
-    st.markdown("##### Resume Preview")
-    preview = resume.get("raw_text", "")[:600]
-    st.text(preview + ("..." if len(resume.get("raw_text", "")) > 600 else ""))
-
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown("**Matched Skills**")
-        if matched:
-            st.markdown(" ".join(f"`{s.title()}`" for s in matched))
-        else:
-            st.caption("None detected")
-    with col_b:
-        if result.get("has_explicit_required"):
-            st.markdown("**Missing Required Skills**")
-            if missing:
-                st.markdown(" ".join(f"`{s.title()}`" for s in missing))
-            else:
-                st.caption("All required skills satisfied")
-        else:
-            st.caption("No explicit required skills defined in the JD.")
-
-    st.markdown("**Experience Timeline**")
-    history = resume.get("career_history", [])
-    if history:
-        for item in history[:5]:
-            st.markdown(f"- {item}")
-    elif resume.get("experience_years"):
-        st.markdown(f"- {resume['experience_years']} years total experience")
-    else:
-        st.caption("No experience details extracted")
-
-    st.markdown("**Education**")
-    for edu in resume.get("education", [])[:3]:
-        st.markdown(f"- {edu}")
-    if not resume.get("education"):
-        st.caption("Not listed")
-
-    st.markdown("**Projects**")
-    for proj in resume.get("projects", [])[:4]:
-        st.markdown(f"- {proj}")
-    if not resume.get("projects"):
-        st.caption("Not listed")
-
-    st.markdown("**Certifications**")
-    for cert in resume.get("certifications", [])[:4]:
-        st.markdown(f"- {cert}")
-    if not resume.get("certifications"):
-        st.caption("Not listed")
-
-    st.markdown("---")
-    st.markdown(f"**AI Explanation:** {result.get('explanation', '')}")
-    st.markdown(f"**Interview Recommendation:** {result.get('interview_recommendation', '')}")
-    st.markdown(f"**Recommended Next Step:** {result.get('next_step', '')}")
-
-
-# ---------------------------------------------------------------------------
 # Pipeline
 # ---------------------------------------------------------------------------
 def _run_ranking_with_steps(job_file, dataset_file, step_placeholder) -> tuple[list[dict], dict, dict]:
@@ -321,148 +227,6 @@ def _run_ranking_with_steps(job_file, dataset_file, step_placeholder) -> tuple[l
         r["github_score"] = cand.get("github_score", -1)
 
     return results, job_parsed, candidate_map
-
-
-def _filter_results(
-    results: list[dict],
-    search: str,
-    min_score: float,
-    skill_filter: str,
-    min_exp: float,
-    rec_filter: str,
-    sort_by: str,
-) -> list[dict]:
-    filtered = results
-    if search:
-        filtered = [r for r in filtered if search.lower() in r["candidate_name"].lower()]
-    if min_score > 0:
-        filtered = [r for r in filtered if r["final_score"] >= min_score]
-    if skill_filter and skill_filter != "All":
-        filtered = [r for r in filtered if skill_filter.lower() in [s.lower() for s in r.get("matched_skills", [])]]
-    if min_exp > 0:
-        filtered = [r for r in filtered if (r.get("experience_years") or 0) >= min_exp]
-    if rec_filter and rec_filter != "All":
-        filtered = [r for r in filtered if r.get("recommendation") == rec_filter]
-
-    if sort_by == "Highest Score":
-        filtered = sorted(filtered, key=lambda r: r["final_score"], reverse=True)
-    elif sort_by == "Lowest Score":
-        filtered = sorted(filtered, key=lambda r: r["final_score"])
-    elif sort_by == "Newest":
-        filtered = sorted(filtered, key=lambda r: r.get("rank", 0), reverse=True)
-    elif sort_by == "Oldest":
-        filtered = sorted(filtered, key=lambda r: r.get("rank", 0))
-
-    return filtered
-
-
-def _score_distribution_chart(results: list[dict]) -> go.Figure:
-    names = [r["candidate_name"] for r in results]
-    scores = [r["final_score"] for r in results]
-    fig = go.Figure(go.Bar(
-        x=names, y=scores,
-        marker=dict(color=scores, colorscale=[[0, "#3B82F6"], [1, "#8B5CF6"]], showscale=False),
-    ))
-    fig.update_layout(
-        title="Candidate Score Distribution",
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#9CA3AF", family="Inter"),
-        xaxis=dict(gridcolor="rgba(255,255,255,0.06)"),
-        yaxis=dict(gridcolor="rgba(255,255,255,0.06)", title="Score"),
-        margin=dict(l=40, r=20, t=50, b=60),
-        height=340,
-    )
-    return fig
-
-
-def _skills_chart(results: list[dict]) -> go.Figure:
-    skill_counts: dict[str, int] = {}
-    for r in results:
-        for s in r.get("matched_skills", []):
-            skill_counts[s] = skill_counts.get(s, 0) + 1
-    top = sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)[:10]
-    if not top:
-        top = [("No skills", 0)]
-    skills, counts = zip(*top)
-    fig = go.Figure(go.Bar(
-        x=list(counts), y=[s.title() for s in skills],
-        orientation="h",
-        marker=dict(color="#3B82F6"),
-    ))
-    fig.update_layout(
-        title="Top Skills Distribution",
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#9CA3AF", family="Inter"),
-        xaxis=dict(gridcolor="rgba(255,255,255,0.06)"),
-        yaxis=dict(gridcolor="rgba(255,255,255,0.06)"),
-        margin=dict(l=40, r=20, t=50, b=40),
-        height=340,
-    )
-    return fig
-
-
-# ---------------------------------------------------------------------------
-# Native ranking table (avoids st.markdown HTML sanitization issues)
-# ---------------------------------------------------------------------------
-def _render_ranking_table_native(rows: list[dict]) -> None:
-    """Render ranking table using native Streamlit dataframe with progress bars."""
-    import pandas as pd
-
-    if not rows:
-        st.info("No candidates match the current filters.")
-        return
-
-    REC_EMOJI = {
-        "Strong Hire": "🟢 Strong Hire",
-        "Technical Interview Recommended": "🔵 Technical Interview Recommended",
-        "Consider":           "🟡 Consider",
-        "Screening Recommended": "🟠 Screening Recommended",
-        "Not Recommended":    "🔴 Not Recommended",
-    }
-
-    df = pd.DataFrame([
-        {
-            "Rank": f"#{r['rank']}",
-            "Candidate": r.get("candidate_name", ""),
-            "Role": r.get("role", "")[:55],
-            "Score": round(r.get("final_score", 0), 1),
-            "Semantic": round(r.get("semantic_similarity", 0), 1),
-            "Skills": round(r.get("skill_match", 0), 1),
-            "Experience": round(r.get("experience_match", 0), 1),
-            "Recommendation": REC_EMOJI.get(r.get("recommendation", ""), r.get("recommendation", "")),
-        }
-        for r in rows
-    ])
-
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Score": st.column_config.ProgressColumn(
-                "Overall Score",
-                min_value=0, max_value=100,
-                format="%.1f%%",
-            ),
-            "Semantic": st.column_config.ProgressColumn(
-                "Semantic",
-                min_value=0, max_value=100,
-                format="%.1f%%",
-            ),
-            "Skills": st.column_config.ProgressColumn(
-                "Skills",
-                min_value=0, max_value=100,
-                format="%.1f%%",
-            ),
-            "Experience": st.column_config.ProgressColumn(
-                "Experience",
-                min_value=0, max_value=100,
-                format="%.1f%%",
-            ),
-            "Recommendation": st.column_config.TextColumn("Recommendation", width="medium"),
-        },
-        height=min(400 + len(rows) * 20, 900),
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -543,8 +307,6 @@ def main() -> None:
     # ── Results Dashboard ──
     if "ranking_results" in st.session_state:
         results = st.session_state["ranking_results"]
-        job_parsed = st.session_state.get("job_parsed", {})
-        candidate_map = st.session_state.get("candidate_map", {})
 
         scores = [r["final_score"] for r in results]
         avg_score = sum(scores) / len(scores) if scores else 0
@@ -556,62 +318,6 @@ def main() -> None:
         # Best match card
         best = {**results[0]}
         inject_html(render_best_match(best))
-
-        # Search & Filters
-        inject_html('<p class="section-heading">Search & Filters</p>')
-        f1, f2, f3, f4, f5, f6 = st.columns(6)
-        with f1:
-            search = st.text_input("Search Candidate", placeholder="Name...")
-        with f2:
-            min_score = st.number_input("Min Score", min_value=0, max_value=100, value=0)
-        with f3:
-            all_skills = ["All"] + [s.title() for s in job_parsed.get("required_skills", [])[:15]]
-            skill_filter = st.selectbox("Required Skill", all_skills)
-        with f4:
-            min_exp = st.number_input("Min Experience (yrs)", min_value=0, value=0)
-        with f5:
-            rec_filter = st.selectbox(
-                "Recommendation",
-                [
-                    "All",
-                    "Strong Hire",
-                    "Technical Interview Recommended",
-                    "Consider",
-                    "Screening Recommended",
-                    "Not Recommended",
-                ],
-            )
-        with f6:
-            sort_by = st.selectbox("Sort By", ["Highest Score", "Lowest Score", "Newest", "Oldest"])
-
-        filtered = _filter_results(results, search, min_score, skill_filter, min_exp, rec_filter, sort_by)
-
-        # Ranking table — native Streamlit rendering (avoids HTML sanitization issues)
-        inject_html('<p class="section-heading">Candidate Rankings</p>')
-        _render_ranking_table_native(filtered)
-
-        # View Details buttons
-        if filtered:
-            inject_html('<p style="font-size:0.82rem;color:var(--muted);margin:0.75rem 0 0.5rem">View Detailed Analysis</p>')
-            btn_cols = st.columns(min(len(filtered), 4))
-            for i, r in enumerate(filtered[:4]):
-                with btn_cols[i % len(btn_cols)]:
-                    if st.button(f"View: {r['candidate_name'][:18]}", key=f"detail_{r['rank']}_{r['filename']}"):
-                        cand = candidate_map.get(r.get("candidate_id", r.get("filename", "")), {})
-                        show_candidate_drawer(r, cand)
-
-        # AI Insights
-        inject_html(
-            render_insights_panel(results, job_parsed.get("required_skills", [])),
-        )
-
-        # Analytics (2 charts only)
-        inject_html('<p class="section-heading">Analytics</p>')
-        chart1, chart2 = st.columns(2)
-        with chart1:
-            st.plotly_chart(_score_distribution_chart(results), use_container_width=True)
-        with chart2:
-            st.plotly_chart(_skills_chart(results), use_container_width=True)
 
         # Export
         top_n = min(100, len(results))
