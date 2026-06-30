@@ -195,7 +195,7 @@ Results Dashboard:
   • Analytics charts (score distribution, skill frequency)
               ↓
 Export:
-  • submission.csv (Top 100)
+  • submission.csv (Top 100) — `candidate_id`, `rank`, `score`, `reasoning`
   • rankings.xlsx / rankings.json / rankings.pdf
 ```
 
@@ -253,7 +253,32 @@ Your dataset must be a **JSON array** or **JSONL file** following this structure
 
 ---
 
-## Supported Skill Synonyms
+## Submission CSV Format
+
+The **submission.csv** download follows the challenge specification:
+
+| Column | Type | Required? | Description |
+|---|---|---|---|
+| `candidate_id` | string | Yes | Candidate ID from the dataset (`CAND_XXXXXXX`) |
+| `rank` | integer | Yes | Rank position 1–100 (unique, non-increasing by score) |
+| `score` | float | Yes | Normalised match score in `[0.0, 1.0]`, 6 decimal places |
+| `reasoning` | string | Yes | Factual one-line explanation derived from the profile (≤300 chars) |
+
+**Header row (exact order):**
+```csv
+candidate_id,rank,score,reasoning
+```
+
+**Example:**
+```csv
+candidate_id,rank,score,reasoning
+CAND_0000031,1,0.950000,6.0yr Recommendation Systems Engineer at Swiggy; strong match on Machine Learning, Nlp, Faiss, Transformers; Strong Hire
+CAND_0000001,2,0.560000,6.9yr Backend Engineer at Mindtree; strong match on Nlp, Faiss; Not Recommended
+```
+
+Scores are `final_score / 100`. Ties are broken by `candidate_id` ascending.
+
+---
 
 The engine understands 70+ AI/ML synonym relationships. Examples:
 
