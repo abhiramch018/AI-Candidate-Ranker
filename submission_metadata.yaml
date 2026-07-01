@@ -1,0 +1,82 @@
+# ============================================================================
+# Team identity
+# ============================================================================
+
+team_name: "AI Candidate Ranker"
+
+primary_contact:
+  name: "Chilukuri Manikanta Abhiram"
+  email: "abhiramch018@gmail.com"
+  phone: "+91-9515883714"
+
+team_members:
+  - name: "Chilukuri Manikanta Abhiram"
+    email: "abhiramch018@gmail.com"
+    role: "AI/ML Engineer"
+
+# ============================================================================
+# Code and reproducibility
+# ============================================================================
+
+github_repo: "https://github.com/abhiramch018/AI-Candidate-Ranker"
+
+sandbox_link: "https://ai-candidate-ranker-rfgnv2fpnw4enrdupinelr.streamlit.app"
+
+reproduce_command: "streamlit run app.py"
+
+# ============================================================================
+# Compute environment
+# ============================================================================
+
+compute:
+  platform: "Windows Laptop"
+  cpu_cores: 8
+  ram_gb: 16
+  python_version: "3.11"
+  os: "Windows 11"
+  uses_gpu_for_inference: false
+  has_network_during_ranking: false
+  pre_computation_required: false
+  pre_computation_time_minutes: 0
+
+# ============================================================================
+# AI tools declaration
+# ============================================================================
+
+ai_tools_used:
+  - "ChatGPT"
+
+ai_usage_summary: |
+  ChatGPT was used for architecture discussions, ranking strategy improvements,
+  debugging Python code, UI refinements, documentation, and presentation
+  preparation. All implementation, testing, and final integration were
+  performed by the participant. No candidate evaluation was outsourced to AI
+  services during ranking, and the ranking pipeline runs completely offline.
+
+# ============================================================================
+# Approach summary
+# ============================================================================
+
+methodology_summary: |
+  Developed an AI-powered candidate ranking system that combines semantic
+  similarity using Sentence Transformers with adaptive multi-factor scoring.
+  The system extracts job requirements, classifies the job role, validates
+  candidate datasets, and evaluates candidates using semantic similarity,
+  required and preferred skill matching, career relevance, production AI
+  experience, experience fit, education, certifications, and platform
+  signals. Adaptive role-aware weighting improves ranking quality across
+  different job profiles, while explainable AI generates transparent
+  recommendations. The application runs entirely on CPU, performs offline
+  inference, and exports a challenge-compliant submission.csv containing the
+  Top-100 ranked candidates.
+
+# ============================================================================
+# Declarations
+# ============================================================================
+
+declarations:
+  read_submission_spec: true
+  code_is_original_work: true
+  no_collusion: true
+  honeypot_check_done: false
+  reproduction_tested: true
